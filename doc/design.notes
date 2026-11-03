@@ -97,7 +97,7 @@ For variants, we also take account of (the position of) the variant tag:
 
 
 For polymorphic-variants, we use the ocaml hash value of the polymorphic-variant tag,
-returned by [Btype.hash_variant]:
+returned by [Misc.hash_variant]:
 
     type t4 = [ `Foo of a  | `Bar ] [@@deriving hash]
 

@@ -1,3 +1,5 @@
+open! Basement.Primitives
+
 (* This is the interface to the runtime support for [ppx_hash].
 
    The [ppx_hash] syntax extension supports: [@@deriving hash] and [%hash_fold: TYPE] and

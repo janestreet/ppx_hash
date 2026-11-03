@@ -1,3 +1,4 @@
+open Basement.Primitives
 include Base.Hash.S with type seed = string and type hash_value = int
 
 (** [Siphash] uses first 16 chars of the [seed] string to initialize/reset the hash state,
@@ -9,7 +10,7 @@ external reset_to : state -> seed -> state = "siphash_reset" [@@noalloc]
 
 external fold_int64_u
   :  state
-  -> (int64[@unboxed])
+  -> (Int64_u.t[@unboxed])
   -> state
   = "siphash_fold_int64" "siphash_fold_uint64"
 [@@noalloc]

@@ -3,5 +3,5 @@
   (language c)
   (names siphash))
  (name siphash_lib)
- (libraries base)
+ (libraries base basement)
  (preprocess no_preprocessing))

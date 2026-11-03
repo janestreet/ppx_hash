@@ -4,6 +4,7 @@
   (names hash_stubs))
  (name ppx_hash_lib)
  (public_name ppx_hash.runtime-lib)
- (libraries base_internalhash_types)
+ (libraries base_internalhash_types basement)
  (preprocess
-  (pps ppx_compare ppx_sexp_conv -compare-require-explicit-locality)))
+  (pps ppx_compare ppx_sexp_conv -compare-require-explicit-locality))
+ (ocamlopt_flags :standard -O3))
