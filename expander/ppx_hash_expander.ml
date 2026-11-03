@@ -1,6 +1,7 @@
 open Stdppx
 open Ppxlib
 open Ast_builder.Default
+module Obj = Basement.Stdlib_shim.Obj
 
 module Attrs = struct
   let ignore_label_declaration =
@@ -377,13 +378,13 @@ and hash_variant ~ctx ~loc row_fields value =
       Hsv_expr.case
         ~guard:None
         ~lhs:(ppat_variant ~loc cnstr None)
-        ~rhs:(hash_fold_int ~loc (Ocaml_common.Btype.hash_variant cnstr))
+        ~rhs:(hash_fold_int ~loc (Obj.hash_variant cnstr))
     | Rtag ({ txt = cnstr; _ }, false, tp :: _) ->
       let v = "_v" in
       let body =
         Hsv_expr.compose
           ~loc
-          (hash_fold_int ~loc (Ocaml_common.Btype.hash_variant cnstr))
+          (hash_fold_int ~loc (Obj.hash_variant cnstr))
           (hash_fold_of_ty ~ctx tp (evar ~loc v))
       in
       Hsv_expr.case
@@ -622,12 +623,12 @@ let hash_structure_item_of_td td ~portable =
   match td.ptype_params with
   | _ :: _ -> []
   | [] ->
-    [ (let bnd = pvar ~loc (hash_ td.ptype_name.txt) in
+    [ (let pat = pvar ~loc (hash_ td.ptype_name.txt) in
        let typ =
          Ppx_helpers.combinator_type_of_type_declaration td ~f:hash_type
          |> Ppx_helpers.Polytype.to_core_type
        in
-       let pat = ppat_constraint ~loc bnd typ in
+       let constraint_ = Some (Pvc_constraint { locally_abstract_univars = []; typ }) in
        let expected_scope, expr =
          let is_simple_type ty =
            match recognize_simple_type ty with
@@ -656,6 +657,7 @@ let hash_structure_item_of_td td ~portable =
            ~loc
            ~pat
            ~expr:(eta_expand ~loc expr)
+           ~constraint_
            ~modes:(if portable then [ { loc; txt = Mode "portable" } ] else []) ))
     ]
 ;;
@@ -688,37 +690,43 @@ let hash_fold_structure_item_of_td td ~rec_flag ~portable =
   let extra_names = List.map vars ~f:(fun (x, _) -> tp_name x.txt) in
   let hsv_pat, hsv_expr = Hsv_expr.to_expression ~loc body in
   let patts = List.map extra_names ~f:(pvar ~loc) @ [ hsv_pat; pvar ~loc arg ] in
-  let bnd = pvar ~loc (hash_fold_ td.ptype_name.txt) in
+  let pat = pvar ~loc (hash_fold_ td.ptype_name.txt) in
   let scheme = Ppx_helpers.combinator_type_of_type_declaration td ~f:hash_fold_type in
-  let pat = ppat_constraint ~loc bnd (scheme |> Ppx_helpers.Polytype.to_core_type) in
+  let typ = Ppx_helpers.Polytype.to_core_type scheme in
   let expr =
     eta_reduce_if_possible_and_nonrec ~rec_flag (eabstract ~loc patts hsv_expr)
   in
+  let type_name = td.ptype_name.txt in
   let use_rigid_variables =
-    match td.ptype_kind with
-    | Ptype_variant _ -> true
+    match td.ptype_kind, vars with
+    | Ptype_variant _, _ :: _ -> true
     | _ -> false
   in
-  let expr =
+  let requires_rigid_variables, expr =
     if use_rigid_variables
     then (
       let { body = scheme; vars = _; loc = _ } : Ppx_helpers.Polytype.t = scheme in
-      let type_name = td.ptype_name.txt in
       List.fold_right
         vars
-        ~f:(fun (s, jkind) ->
-          Ppxlib_jane.Ast_builder.Default.pexp_newtype
-            ~loc
-            (Loc.map s ~f:(rigid_type_var ~type_name))
-            jkind)
-        ~init:(pexp_constraint ~loc expr (make_type_rigid ~type_name scheme)))
-    else expr
+        ~f:(fun (s, jkind) (use_rigid_variables, expr) ->
+          let label = Loc.map s ~f:(rigid_type_var ~type_name) in
+          ( use_rigid_variables && String.equal s.txt label.txt
+          , Ppxlib_jane.Ast_builder.Default.pexp_newtype ~loc label jkind expr ))
+        ~init:(true, pexp_constraint ~loc expr (make_type_rigid ~type_name scheme)))
+    else false, expr
+  in
+  let pat, constraint_ =
+    if requires_rigid_variables
+    then ppat_constraint ~loc pat typ, None
+    else pat, Some (Pvc_constraint { locally_abstract_univars = []; typ })
   in
   Ppxlib_jane.Ast_builder.Default.value_binding
     ~loc
     ~pat
     ~expr
-    ~modes:(if portable then [ { txt = Mode "portable"; loc } ] else [])
+    ~constraint_
+    ~modes:
+      (if portable then [ { txt = Ppxlib_jane.Shim.Mode.Mode "portable"; loc } ] else [])
 ;;
 
 let pstr_value ~loc rec_flag bindings =

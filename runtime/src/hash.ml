@@ -1,3 +1,5 @@
+open! Basement.Primitives
+
 (* This is the interface to the runtime support for [ppx_hash].
 
    The [ppx_hash] syntax extension supports: [@@deriving hash] and [%hash_fold: TYPE] and
@@ -24,20 +26,20 @@ external unbox_float
   = "%unbox_float"
 
 external int_of_int32_u
-  :  (int32#[@unboxed] [@local_opt])
+  :  (Int32_u.t[@unboxed] [@local_opt])
   -> int
   @@ portable
   = "%int_of_int32#"
 
 external unbox_int64
   :  (int64[@local_opt])
-  -> (int64#[@unboxed] [@local_opt])
+  -> (Int64_u.t[@unboxed] [@local_opt])
   @@ portable
   = "%unbox_int64"
 
 external int64_u_of_nativeint_u
-  :  (nativeint#[@unboxed])
-  -> (int64#[@unboxed] [@local_opt])
+  :  (Nativeint_u.t[@unboxed])
+  -> (Int64_u.t[@unboxed] [@local_opt])
   @@ portable
   = "%int64#_of_nativeint#"
 

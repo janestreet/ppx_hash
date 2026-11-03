@@ -1,3 +1,5 @@
+open Basement.Primitives
+
 let description = "siphash"
 
 type state
@@ -9,7 +11,7 @@ external reset_to : state -> seed -> state @@ portable = "siphash_reset" [@@noal
 
 external fold_int64_u
   :  state
-  -> (int64#[@unboxed])
+  -> (Int64_u.t[@unboxed])
   -> state
   @@ portable
   = "siphash_fold_int64" "siphash_fold_uint64"
